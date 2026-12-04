@@ -18,12 +18,26 @@ class Toolbox:
 class Tool:
     def __init__(self):
         """Define the tool (tool name is the name of the class)."""
-        self.label = "Tool"
-        self.description = ""
+        self.label = "Feature Class Checker"
+        self.description = "A Tool that checks a feature class for basic data-quality issues"
 
     def getParameterInfo(self):
         """Define the tool parameters."""
-        params = None
+        input_feature_class = arcpy.Parameter(
+            displayName = 'Input Feature Class',
+            name = "input_Class",
+            datatype = 'DEFeatureClass',
+            parameterType = 'Required',
+            direction = 'Input')
+        output_workspace = arcpy.Parameter(
+            displayName = 'Output Workspace',
+            name = 'output_workspace',
+            datatype = 'DEWorkspace',
+            parameterType = 'Required',
+            direction = 'Input')
+
+        
+        params = [input_feature_class, output_workspace]
         return params
 
     def isLicensed(self):
