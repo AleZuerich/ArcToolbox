@@ -69,12 +69,25 @@ class Tool:
                 parameters[2].value = 'Polyline'
             elif shape_type == 'polygon':
                 parameters[2].value = 'Polygon'
-
+        elif parameters[0].altered:
+            parameters[2].value = None
         return
 
     def updateMessages(self, parameters):
         """Modify the messages created by internal validation for each tool
         parameter. This method is called after internal validation."""
+        input_feature_class_path = parameters[0].valueAsText
+        input_feature_class_itemcount = arcpy.management.GetCount(parameters[0])
+        if input_feature_class_path:
+            if not arcpy.Exists(input_feature_class_path):
+                parameters[0].setErrorMessage(
+                    'The selected feature class does not exist at location %s' %(input_feature_class_path)
+                )
+            if input_feature_class_itemcount == 0:
+                parameters[0].setWarningMessage(
+                    "The selected feature class doesn't contain any features"
+                )
+    
         return
 
     def execute(self, parameters, messages):
