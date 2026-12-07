@@ -122,7 +122,14 @@ class Tool:
 
         ##### Field Information
         arcpy.AddMessage("---- FIELD INFORMATION ----")
+        field_names = []
+        oid_field = None
         for field in list_of_fields:
+            if field.type == 'OID':
+                oid_field = field.name
+            if field.type not in ('Geometry','OID'):
+                if len(field_names)<4:
+                    field_names.append(field.name)
             arcpy.AddMessage("Field Name: {}".format(field.name))
             arcpy.AddMessage("Field Type: {}".format(field.type))
             arcpy.AddMessage("Field Length: {}".format(field.length))
@@ -130,6 +137,18 @@ class Tool:
             arcpy.AddMessage("Field Is Nullable: {}".format(field.isNullable))
             arcpy.AddMessage("Field Default Value: {}".format(field.defaultValue))
             arcpy.AddMessage("------------------------------")
+
+        field_names = [oid_field] + field_names 
+            
+        count = 0
+        with arcpy.da.SearchCursor(parameters[0],field_names) as cursor:
+            for row in cursor:
+                if count > 2:
+                    break
+                for i in range(len(field_names)):
+                    arcpy.AddMessage("Field Name: {} | Field Value: {}".format(field_names[i],row[i]))
+                arcpy.AddMessage("------------------------------")
+                count += 1
 
         return
 
