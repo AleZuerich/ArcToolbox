@@ -35,9 +35,18 @@ class Tool:
             datatype = 'DEWorkspace',
             parameterType = 'Required',
             direction = 'Input')
+        geometry_type = arcpy.Parameter(
+            displayName= 'Geometry Type',
+            name = "define_geometry_type",
+            datatype = "GPString",
+            parameterType = "Required",
+            direction = "Input"
+        )
 
-        
-        params = [input_feature_class, output_workspace]
+        geometry_type.filter.type = "ValueList"
+        geometry_type.filter.list = ['Point','Multipoint','Polyline','Polygon']
+        geometry_type.enabled = False
+        params = [input_feature_class, output_workspace, geometry_type]
         return params
 
     def isLicensed(self):
@@ -48,6 +57,19 @@ class Tool:
         """Modify the values and properties of parameters before internal
         validation is performed.  This method is called whenever a parameter
         has been changed."""
+        if parameters[0].value:
+            desc = arcpy.Describe(parameters[0].value)
+            shape_type = desc.shapeType.lower()
+
+            if shape_type == 'point':
+                parameters[2].value = 'Point'
+            elif shape_type == 'multipoint':
+                parameters[2].value = 'Multipoint'
+            elif shape_type == 'polyline':
+                parameters[2].value = 'Polyline'
+            elif shape_type == 'polygon':
+                parameters[2].value = 'Polygon'
+
         return
 
     def updateMessages(self, parameters):
