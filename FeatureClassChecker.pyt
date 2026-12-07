@@ -97,23 +97,58 @@ class Tool:
         """The source code of the tool."""
         description_feature_class = arcpy.Describe(parameters[0])
         spatial_ref = description_feature_class.spatialReference
+        list_of_fields = arcpy.ListFields(parameters[0])
 
-
+        #General Feature Class Infos
         feature_class_name = description_feature_class.name
         feature_class_geometry_type = description_feature_class.shapeType
         feature_class_featurecount = int(arcpy.management.GetCount(parameters[0])[0])
 
+        #Spatial Reference System Infos
         spatial_ref_name = spatial_ref.name
         spatial_ref_type = spatial_ref.type
         spatial_ref_code = spatial_ref.factoryCode
 
+        #### Feature Class Information
+        arcpy.AddMessage("---- FEATURE CLASS INFORMATION ----")
         arcpy.AddMessage("Feature Class Name: {}".format(feature_class_name))
         arcpy.AddMessage("Feature Class Geometry Type: {}".format(feature_class_geometry_type))
         arcpy.AddMessage("Feature Class Feature Count: {}".format(feature_class_featurecount))
+        ####Spatial Reference Information
+        arcpy.AddMessage("--- Spatial Reference Information ---")
         arcpy.AddMessage("Spatial Reference Name: {}".format(spatial_ref_name))
         arcpy.AddMessage("Spatial Reference Type: {}".format(spatial_ref_type))
         arcpy.AddMessage("Spatial Reference Code: {}".format(spatial_ref_code))
 
+        ##### Field Information
+        arcpy.AddMessage("---- FIELD INFORMATION ----")
+        field_names = []
+        oid_field = None
+        for field in list_of_fields:
+            if field.type == 'OID':
+                oid_field = field.name
+            if field.type not in ('Geometry','OID'):
+                if len(field_names)<4:
+                    field_names.append(field.name)
+            arcpy.AddMessage("Field Name: {}".format(field.name))
+            arcpy.AddMessage("Field Type: {}".format(field.type))
+            arcpy.AddMessage("Field Length: {}".format(field.length))
+            arcpy.AddMessage("Field Alias: {}".format(field.aliasName))
+            arcpy.AddMessage("Field Is Nullable: {}".format(field.isNullable))
+            arcpy.AddMessage("Field Default Value: {}".format(field.defaultValue))
+            arcpy.AddMessage("------------------------------")
+
+        field_names = [oid_field] + field_names 
+            
+        count = 0
+        with arcpy.da.SearchCursor(parameters[0],field_names) as cursor:
+            for row in cursor:
+                if count > 2:
+                    break
+                for i in range(len(field_names)):
+                    arcpy.AddMessage("Field Name: {} | Field Value: {}".format(field_names[i],row[i]))
+                arcpy.AddMessage("------------------------------")
+                count += 1
 
         return
 
