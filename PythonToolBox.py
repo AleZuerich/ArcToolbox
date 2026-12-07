@@ -96,7 +96,7 @@ class Tool:
     def execute(self, parameters, messages):
         """The source code of the tool."""
         description_feature_class = arcpy.Describe(parameters[0])
-        spatial_ref = arcpy.Describe(parameters[0]).spatialReference
+        spatial_ref = description_feature_class.spatialReference
 
 
         feature_class_name = description_feature_class.name
@@ -105,15 +105,15 @@ class Tool:
 
         spatial_ref_name = spatial_ref.name
         spatial_ref_type = spatial_ref.type
-        spatial_ref_Code = spatial_ref.factoryCode
+        spatial_ref_code = spatial_ref.factoryCode
 
         arcpy.AddMessage("Feature Class Name: {}".format(feature_class_name))
         arcpy.AddMessage("Feature Class Geometry Type: {}".format(feature_class_geometry_type))
         arcpy.AddMessage("Feature Class Feature Count: {}".format(feature_class_featurecount))
         arcpy.AddMessage("Spatial Reference Name: {}".format(spatial_ref_name))
         arcpy.AddMessage("Spatial Reference Type: {}".format(spatial_ref_type))
-        arcpy.AddMessage("Spatial Reference Code: {}".format(spatial_ref_Code))
-        
+        arcpy.AddMessage("Spatial Reference Code: {}".format(spatial_ref_code))
+
 
         return
 
