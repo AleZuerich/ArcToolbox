@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
 
 import arcpy
-print("ArcPy works!")
-print(arcpy.GetInstallInfo())
 
 class Toolbox:
     def __init__(self):
@@ -23,19 +21,19 @@ class Tool:
 
     def getParameterInfo(self):
         """Define the tool parameters."""
-        input_feature_class = arcpy.Parameter(
+        input_feature_class = arcpy.Parameter( #Hier kann der User den Path zu der Feature Class definieren
             displayName = 'Input Feature Class',
             name = "input_Class",
             datatype = 'DEFeatureClass',
             parameterType = 'Required',
             direction = 'Input')
-        output_workspace = arcpy.Parameter(
+        output_workspace = arcpy.Parameter( #User definiert den Output ordner 
             displayName = 'Output Workspace',
             name = 'output_workspace',
             datatype = 'DEWorkspace',
             parameterType = 'Required',
             direction = 'Input')
-        geometry_type = arcpy.Parameter(
+        geometry_type = arcpy.Parameter( #Stellt den geometrie Typ der feature class dar. 
             displayName= 'Geometry Type',
             name = "define_geometry_type",
             datatype = "GPString",
@@ -44,9 +42,9 @@ class Tool:
         )
 
         geometry_type.filter.type = "ValueList"
-        geometry_type.filter.list = ['Point','Multipoint','Polyline','Polygon']
-        geometry_type.enabled = False
-        params = [input_feature_class, output_workspace, geometry_type]
+        geometry_type.filter.list = ['Point','Multipoint','Polyline','Polygon'] #Defniert welche Werte parameter geometry_type haben kann
+        geometry_type.enabled = False #Parameter ist nicht enabled heisst user kann in nicht manuell verändert (Wird später dynamisch gesetzt)
+        params = [input_feature_class, output_workspace, geometry_type] #Sammelt alle Parameter
         return params
 
     def isLicensed(self):
@@ -77,13 +75,18 @@ class Tool:
         """Modify the messages created by internal validation for each tool
         parameter. This method is called after internal validation."""
         input_feature_class_path = parameters[0].valueAsText
-        input_feature_class_itemcount = arcpy.management.GetCount(parameters[0])
+        
         if input_feature_class_path:
             if not arcpy.Exists(input_feature_class_path):
                 parameters[0].setErrorMessage(
                     'The selected feature class does not exist at location %s' %(input_feature_class_path)
                 )
-            if input_feature_class_itemcount == 0:
+            if arcpy.Describe(parameters[0].value).shapeType.lower() == 'multipatch':
+                parameters[0].setErrorMessage(
+                    '3D shape types are not supported in this tool.'
+                )
+           
+            elif int(arcpy.management.GetCount(parameters[0])[0]) == 0:
                 parameters[0].setWarningMessage(
                     "The selected feature class doesn't contain any features"
                 )
@@ -92,6 +95,26 @@ class Tool:
 
     def execute(self, parameters, messages):
         """The source code of the tool."""
+        description_feature_class = arcpy.Describe(parameters[0])
+        spatial_ref = arcpy.Describe(parameters[0]).spatialReference
+
+
+        feature_class_name = description_feature_class.name
+        feature_class_geometry_type = description_feature_class.shapeType
+        feature_class_featurecount = int(arcpy.management.GetCount(parameters[0])[0])
+
+        spatial_ref_name = spatial_ref.name
+        spatial_ref_type = spatial_ref.type
+        spatial_ref_Code = spatial_ref.factoryCode
+
+        arcpy.AddMessage("Feature Class Name: {}".format(feature_class_name))
+        arcpy.AddMessage("Feature Class Geometry Type: {}".format(feature_class_geometry_type))
+        arcpy.AddMessage("Feature Class Feature Count: {}".format(feature_class_featurecount))
+        arcpy.AddMessage("Spatial Reference Name: {}".format(spatial_ref_name))
+        arcpy.AddMessage("Spatial Reference Type: {}".format(spatial_ref_type))
+        arcpy.AddMessage("Spatial Reference Code: {}".format(spatial_ref_Code))
+        
+
         return
 
     def postExecute(self, parameters):
