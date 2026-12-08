@@ -49,10 +49,28 @@ class Tool:
             parameterType = "Required",
             direction = "Input"
         )
-
+        checks_to_perform = arcpy.Parameter( #User kann auswählen welche Checks durchgeführt werden sollen
+            displayName = 'Checks to Perform',
+            name = 'checks_to_perform',
+            datatype = "GPString",
+            parameterType = 'Required',
+            direction = 'Input',
+            multiValue = True
+            )
         geometry_type.filter.type = "ValueList"
         geometry_type.filter.list = ['Point','Multipoint','Polyline','Polygon'] #Defniert welche Werte parameter geometry_type haben kann
-        geometry_type.enabled = True #Parameter ist nicht enabled heisst user kann in nicht manuell verändert (Wird später dynamisch gesetzt)
+        check_mapping = {
+            "Check for Null values": "null_check",
+            "Check for empty strings": "empty_strings",
+            
+
+
+
+        }
+        
+        checks_to_perform.filter.type = "ValueList"
+        checks_to_perform.filter.list = ['Null']
+        
         params = [input_feature_class, output_workspace, geometry_type] #Sammelt alle Parameter
         return params
 
@@ -140,7 +158,7 @@ class Tool:
         field_names_short = [] # OID + first 3 Fields as overview
         field_names_long = [] # All fields names excluding geometry and OID fields
         field_attribute_check = {} #Filled with dictionary for each field
-
+        field_types = {} #Dictionary to look up a field type based on a retrieved name
         oid_field = None #Platzhalter für das ObjektID field
         for field in list_of_fields: #Durch alle Fields iterieren
             if field.type == 'OID':
@@ -149,7 +167,9 @@ class Tool:
                 field_names_long.append(field.name) #Hängt alle fields die nicht vom System sind an die Liste
 
                 #Initialisierung vom Dictionary
-                field_attribute_check[field.name] = {} #Key mit fieldnamen muss initialisiert werden um KeyError in nächste zeile zu vermeiden
+                field_attribute_check[field.name] = {} 
+                field_types[field.name] = field.type
+                #Key mit fieldnamen muss initialisiert werden um KeyError in nächste zeile zu vermeiden
                 field_attribute_check[field.name]['null_values'] = 0
                 field_attribute_check[field.name]['empty_strings'] = 0
 
@@ -183,8 +203,9 @@ class Tool:
                     if row[i] is None: #Null values finden und zähler im dicitonary erhöhen
                         field_attribute_check[field_names_long[i]]['null_values'] += 1 
 
-                    elif row[i] == "" and field:#Zählt alle leeren Strings in den Daten
-                        field_attribute_check[field_names_long[i]]['empty_strings'] += 1
+                    elif field_types[field_names_long[i]] == "String": #Zählt alle leeren Strings in den Daten
+                        if row[i].strip() == "": #strip entfernt alle whitespace zeichen am anfang und ende des strings
+                            field_attribute_check[field_names_long[i]]['empty_strings'] += 1
 
         for field_name, attributes in field_attribute_check.items(): #Durch das Nested Dictionary loopen und die Nachricht drucken
             log_message("Field Name: {} | Null Values: {} | Empty Strings: {}".format(field_name, attributes['null_values'], attributes['empty_strings']))
