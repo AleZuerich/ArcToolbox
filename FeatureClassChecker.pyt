@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 
 import arcpy
+import os
 
 """
 Dieses Tool überprüft eine Feature Class auf grundlegende Datenqualitätsprobleme. 
@@ -51,7 +52,7 @@ class Tool:
 
         geometry_type.filter.type = "ValueList"
         geometry_type.filter.list = ['Point','Multipoint','Polyline','Polygon'] #Defniert welche Werte parameter geometry_type haben kann
-        geometry_type.enabled = False #Parameter ist nicht enabled heisst user kann in nicht manuell verändert (Wird später dynamisch gesetzt)
+        geometry_type.enabled = True #Parameter ist nicht enabled heisst user kann in nicht manuell verändert (Wird später dynamisch gesetzt)
         params = [input_feature_class, output_workspace, geometry_type] #Sammelt alle Parameter
         return params
 
@@ -64,7 +65,7 @@ class Tool:
         validation is performed.  This method is called whenever a parameter
         has been changed."""
         if parameters[0].value:
-            desc = arcpy.Describe(parameters[0].value)
+            desc = arcpy.Describe(parameters[0].valueAsText)
             shape_type = desc.shapeType.lower()
 
             if shape_type == 'point':
@@ -89,12 +90,12 @@ class Tool:
                 parameters[0].setErrorMessage(
                     'The selected feature class does not exist at location %s' %(input_feature_class_path)
                 )
-            if arcpy.Describe(parameters[0].value).shapeType.lower() == 'multipatch':
+            if arcpy.Describe(parameters[0].valueAsText).shapeType.lower() == 'multipatch':
                 parameters[0].setErrorMessage(
                     '3D shape types are not supported in this tool.'
                 )
            
-            elif int(arcpy.management.GetCount(parameters[0])[0]) == 0:
+            elif int(arcpy.management.GetCount(input_feature_class_path)[0]) == 0:
                 parameters[0].setWarningMessage(
                     "The selected feature class doesn't contain any features"
                 )
@@ -103,14 +104,20 @@ class Tool:
 
     def execute(self, parameters, messages):
         """The source code of the tool."""
-        description_feature_class = arcpy.Describe(parameters[0]) 
+        report_messages = [] #Liste für die Nachrichten die in die Report Datei geschrieben werden
+        def log_message(message): #Funktion die nachrichten in die liste added und auch in die Meldungen "postet"
+            arcpy.AddMessage(message)
+            report_messages.append(message)
+
+        input_feature_class_path = parameters[0].valueAsText
+        description_feature_class = arcpy.Describe(input_feature_class_path)
         spatial_ref = description_feature_class.spatialReference
-        list_of_fields = arcpy.ListFields(parameters[0]) #returned eine Liste mit Field objekten
+        list_of_fields = arcpy.ListFields(input_feature_class_path) #returned eine Liste mit Field objekten
 
         #General Feature Class Infos
         feature_class_name = description_feature_class.name
         feature_class_geometry_type = description_feature_class.shapeType
-        feature_class_featurecount = int(arcpy.management.GetCount(parameters[0])[0]) #Gibt ein Arcpy Objekt zurück nicht direkt ein integer deshalb noch [0]
+        feature_class_featurecount = int(arcpy.management.GetCount(input_feature_class_path)[0]) #Gibt ein Arcpy Objekt zurück nicht direkt ein integer deshalb noch [0]
 
         #Spatial Reference System Infos
         spatial_ref_name = spatial_ref.name
@@ -118,18 +125,18 @@ class Tool:
         spatial_ref_code = spatial_ref.factoryCode #for example LV95
 
         #### Feature Class Information
-        arcpy.AddMessage("---- FEATURE CLASS INFORMATION ----")
-        arcpy.AddMessage("Feature Class Name: {}".format(feature_class_name))
-        arcpy.AddMessage("Feature Class Geometry Type: {}".format(feature_class_geometry_type))
-        arcpy.AddMessage("Feature Class Feature Count: {}".format(feature_class_featurecount))
+        log_message("---- FEATURE CLASS INFORMATION ----")
+        log_message("Feature Class Name: {}".format(feature_class_name))
+        log_message("Feature Class Geometry Type: {}".format(feature_class_geometry_type))
+        log_message("Feature Class Feature Count: {}".format(feature_class_featurecount))
         ####Spatial Reference Information
-        arcpy.AddMessage("--- Spatial Reference Information ---")
-        arcpy.AddMessage("Spatial Reference Name: {}".format(spatial_ref_name))
-        arcpy.AddMessage("Spatial Reference Type: {}".format(spatial_ref_type))
-        arcpy.AddMessage("Spatial Reference Code: {}".format(spatial_ref_code))
+        log_message("--- Spatial Reference Information ---")
+        log_message("Spatial Reference Name: {}".format(spatial_ref_name))
+        log_message("Spatial Reference Type: {}".format(spatial_ref_type))
+        log_message("Spatial Reference Code: {}".format(spatial_ref_code))
 
         ##### Field Information
-        arcpy.AddMessage("---- FIELD INFORMATION ----")
+        log_message("---- FIELD INFORMATION ----")
         field_names_short = [] # OID + first 3 Fields as overview
         field_names_long = [] # All fields names excluding geometry and OID fields
         field_attribute_check = {} #Filled with dictionary for each field
@@ -149,27 +156,27 @@ class Tool:
                 if len(field_names_short)<3: #Kontrolliert dass nur 3 attribut namen in die Liste gehen.
                     field_names_short.append(field.name)
 
-            arcpy.AddMessage("Field Name: {}".format(field.name))
-            arcpy.AddMessage("Field Type: {}".format(field.type))
-            arcpy.AddMessage("Field Length: {}".format(field.length))
-            arcpy.AddMessage("Field Alias: {}".format(field.aliasName))
-            arcpy.AddMessage("Field Is Nullable: {}".format(field.isNullable))
-            arcpy.AddMessage("Field Default Value: {}".format(field.defaultValue))
-            arcpy.AddMessage("------------------------------")
+            log_message("Field Name: {}".format(field.name))
+            log_message("Field Type: {}".format(field.type))
+            log_message("Field Length: {}".format(field.length))
+            log_message("Field Alias: {}".format(field.aliasName))
+            log_message("Field Is Nullable: {}".format(field.isNullable))
+            log_message("Field Default Value: {}".format(field.defaultValue))
+            log_message("------------------------------")
 
         field_names_short = [oid_field] + field_names_short 
             
         count = 0
-        with arcpy.da.SearchCursor(parameters[0],field_names_short) as cursor: #Search cursor mit 3 fields + OID
+        with arcpy.da.SearchCursor(input_feature_class_path,field_names_short) as cursor: #Search cursor mit 3 fields + OID
             #Search Cursor returniert ein iterierbares Object aus Tuples (je ein tuple pro Row)
             for row in cursor:
                 if count > 2: #Nur 3 iterationen zulassen
                     break
                 for i in range(len(field_names_short)):
-                    arcpy.AddMessage("Field Name: {} | Field Value: {}".format(field_names_short[i],row[i]))
-                arcpy.AddMessage("------------------------------")
+                    log_message("Field Name: {} | Field Value: {}".format(field_names_short[i],row[i]))
+                log_message("------------------------------")
                 count += 1
-        with arcpy.da.SearchCursor(parameters[0],field_names_long) as cursor: #Cursor object mit allen eigenen Fields (-OID,Geometry)
+        with arcpy.da.SearchCursor(input_feature_class_path,field_names_long) as cursor: #Cursor object mit allen eigenen Fields (-OID,Geometry)
             for row in cursor:
                 for i in range(len(field_names_long)):
 
@@ -180,7 +187,16 @@ class Tool:
                         field_attribute_check[field_names_long[i]]['empty_strings'] += 1
 
         for field_name, attributes in field_attribute_check.items(): #Durch das Nested Dictionary loopen und die Nachricht drucken
-            arcpy.AddMessage("Field Name: {} | Null Values: {} | Empty Strings: {}".format(field_name, attributes['null_values'], attributes['empty_strings']))
+            log_message("Field Name: {} | Null Values: {} | Empty Strings: {}".format(field_name, attributes['null_values'], attributes['empty_strings']))
+
+
+        #Definition des output/log files basierend auf Userinputordner/workspace
+        output_workspace = parameters[1].valueAsText
+        output_file = os.path.join(output_workspace, "message_log.txt")
+
+        with open(output_file, "w") as f:#schreibt das log file basierend auf den messages in der Liste
+            for message in report_messages:
+                f.write(message + "\n")
 
         return
 
