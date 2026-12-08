@@ -2,6 +2,14 @@
 
 import arcpy
 
+"""
+Dieses Tool überprüft eine Feature Class auf grundlegende Datenqualitätsprobleme. 
+Es gibt Informationen über die Feature Class, das räumliche Bezugssystem und die Felder aus. 
+Außerdem werden die Anzahl der Nullwerte und leeren Strings in den Feldern gezählt und ausgegeben.
+
+"""
+
+
 class Toolbox:
     def __init__(self):
         """Define the toolbox (the name of the toolbox is the name of the
@@ -95,19 +103,19 @@ class Tool:
 
     def execute(self, parameters, messages):
         """The source code of the tool."""
-        description_feature_class = arcpy.Describe(parameters[0])
+        description_feature_class = arcpy.Describe(parameters[0]) 
         spatial_ref = description_feature_class.spatialReference
-        list_of_fields = arcpy.ListFields(parameters[0])
+        list_of_fields = arcpy.ListFields(parameters[0]) #returned eine Liste mit Field objekten
 
         #General Feature Class Infos
         feature_class_name = description_feature_class.name
         feature_class_geometry_type = description_feature_class.shapeType
-        feature_class_featurecount = int(arcpy.management.GetCount(parameters[0])[0])
+        feature_class_featurecount = int(arcpy.management.GetCount(parameters[0])[0]) #Gibt ein Arcpy Objekt zurück nicht direkt ein integer deshalb noch [0]
 
         #Spatial Reference System Infos
         spatial_ref_name = spatial_ref.name
         spatial_ref_type = spatial_ref.type
-        spatial_ref_code = spatial_ref.factoryCode
+        spatial_ref_code = spatial_ref.factoryCode #for example LV95
 
         #### Feature Class Information
         arcpy.AddMessage("---- FEATURE CLASS INFORMATION ----")
@@ -122,14 +130,25 @@ class Tool:
 
         ##### Field Information
         arcpy.AddMessage("---- FIELD INFORMATION ----")
-        field_names = []
-        oid_field = None
-        for field in list_of_fields:
+        field_names_short = [] # OID + first 3 Fields as overview
+        field_names_long = [] # All fields names excluding geometry and OID fields
+        field_attribute_check = {} #Filled with dictionary for each field
+
+        oid_field = None #Platzhalter für das ObjektID field
+        for field in list_of_fields: #Durch alle Fields iterieren
             if field.type == 'OID':
-                oid_field = field.name
+                oid_field = field.name #Definiert ObjektID Feld
             if field.type not in ('Geometry','OID'):
-                if len(field_names)<4:
-                    field_names.append(field.name)
+                field_names_long.append(field.name) #Hängt alle fields die nicht vom System sind an die Liste
+
+                #Initialisierung vom Dictionary
+                field_attribute_check[field.name] = {} #Key mit fieldnamen muss initialisiert werden um KeyError in nächste zeile zu vermeiden
+                field_attribute_check[field.name]['null_values'] = 0
+                field_attribute_check[field.name]['empty_strings'] = 0
+
+                if len(field_names_short)<3: #Kontrolliert dass nur 3 attribut namen in die Liste gehen.
+                    field_names_short.append(field.name)
+
             arcpy.AddMessage("Field Name: {}".format(field.name))
             arcpy.AddMessage("Field Type: {}".format(field.type))
             arcpy.AddMessage("Field Length: {}".format(field.length))
@@ -138,17 +157,30 @@ class Tool:
             arcpy.AddMessage("Field Default Value: {}".format(field.defaultValue))
             arcpy.AddMessage("------------------------------")
 
-        field_names = [oid_field] + field_names 
+        field_names_short = [oid_field] + field_names_short 
             
         count = 0
-        with arcpy.da.SearchCursor(parameters[0],field_names) as cursor:
+        with arcpy.da.SearchCursor(parameters[0],field_names_short) as cursor: #Search cursor mit 3 fields + OID
+            #Search Cursor returniert ein iterierbares Object aus Tuples (je ein tuple pro Row)
             for row in cursor:
-                if count > 2:
+                if count > 2: #Nur 3 iterationen zulassen
                     break
-                for i in range(len(field_names)):
-                    arcpy.AddMessage("Field Name: {} | Field Value: {}".format(field_names[i],row[i]))
+                for i in range(len(field_names_short)):
+                    arcpy.AddMessage("Field Name: {} | Field Value: {}".format(field_names_short[i],row[i]))
                 arcpy.AddMessage("------------------------------")
                 count += 1
+        with arcpy.da.SearchCursor(parameters[0],field_names_long) as cursor: #Cursor object mit allen eigenen Fields (-OID,Geometry)
+            for row in cursor:
+                for i in range(len(field_names_long)):
+
+                    if row[i] is None: #Null values finden und zähler im dicitonary erhöhen
+                        field_attribute_check[field_names_long[i]]['null_values'] += 1 
+
+                    elif row[i] == "" and field:#Zählt alle leeren Strings in den Daten
+                        field_attribute_check[field_names_long[i]]['empty_strings'] += 1
+
+        for field_name, attributes in field_attribute_check.items(): #Durch das Nested Dictionary loopen und die Nachricht drucken
+            arcpy.AddMessage("Field Name: {} | Null Values: {} | Empty Strings: {}".format(field_name, attributes['null_values'], attributes['empty_strings']))
 
         return
 
