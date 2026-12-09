@@ -57,21 +57,65 @@ class Tool:
             direction = 'Input',
             multiValue = True
             )
+        define_min_value = arcpy.Parameter( #User kann min Werte definieren für numerische Felder
+            displayName = 'Define min values',
+            name = 'define_min',
+            datatype = 'GPLong',
+            parameterType= 'Optional',
+            direction = 'Input',
+        )
+        define_max_value = arcpy.Parameter( #User kann max Werte definieren für numerische Felder
+            displayName = 'Define max values',
+            name = 'define_max',
+            datatype = 'GPLong',
+            parameterType= 'Optional',
+            direction = 'Input',
+        )
+
+        define_min_date = arcpy.Parameter( #User defined min Date value
+            displayName = 'Define minimum date',
+            name = 'define_min_date',
+            dataType = 'GPDate',
+            parameterType = 'Optional',
+            direction = 'Input'
+        )   
+
+        define_max_date = arcpy.Parameter( #User defined max Date value
+            displayName = 'Define maximum date',
+            name = 'define_max_date',
+            dataType = 'GPDate',
+            parameterType = 'Optional',
+            direction = 'Input'
+        )  
+        define_string_length = arcpy.Parameter( #User defined max String length
+            displayName = 'Define maximum string length',
+            name = 'define_max_string',
+            datatype = 'GPLong',
+            parameterType= 'Optional',
+            direction = 'Input'
+        )
+
         geometry_type.filter.type = "ValueList"
         geometry_type.filter.list = ['Point','Multipoint','Polyline','Polygon'] #Defniert welche Werte parameter geometry_type haben kann
         check_mapping = {
             "Check for Null values": "null_check",
             "Check for empty strings": "empty_strings",
-            
-
-
-
+            "Check for negativ numeric values": "negativ_values",
+            "Check numeric minimum/ maximum": "min_max_values",
+            "Check a date range": "date_range",
+            "Check string length": "string_length"
         }
-        
         checks_to_perform.filter.type = "ValueList"
-        checks_to_perform.filter.list = ['Null']
+        checks_to_perform.filter.list = list(check_mapping.keys()) #Definiert welche Werte parameter checks_to_perform haben kann
+        define_min_value.enabled = False #Deaktiviert die Parameter für min/max Werte und min/max date
+        define_max_value.enabled = False
+        define_min_date.enabled = False
+        define_max_date.enabled = False
+        define_string_length.enabled = False
+
+
         
-        params = [input_feature_class, output_workspace, geometry_type] #Sammelt alle Parameter
+        params = [input_feature_class, output_workspace, geometry_type,checks_to_perform, define_min_value, define_max_value, define_min_date, define_max_date, define_string_length] #Sammelt alle Parameter
         return params
 
     def isLicensed(self):
