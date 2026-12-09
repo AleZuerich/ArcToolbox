@@ -194,7 +194,25 @@ class Tool:
             arcpy.AddMessage(message)
             report_messages.append(message)
 
-        input_feature_class_path = parameters[0].valueAsText
+
+        #Zuerst initialisierung der Variablen und Dictionaries die für die Checks benötigt werden
+        check_mapping = {
+            "Check for Null values": "null_check",
+            "Check for empty strings": "empty_strings",
+            "Check for negativ numeric values": "negativ_values",
+            "Check numeric minimum/ maximum": "min_max_values",
+            "Check a date range": "date_range",
+            "Check string length": "string_length"
+        }
+        #Selected Checks werden durch short names ersetzt um die Checks später einfacher zu identifizieren
+        selected_checkers = parameters[3].values #Liste der ausgewählten Checks
+        selected_checkers_short = []
+        #Use the dictionary to map the selected checks to their corresponding functions
+        for check in selected_checkers:
+            selected_checkers_short.append(check_mapping[check])
+
+        
+        input_feature_class_path = parameters[0].valueAsText #Pfad zur ausgewählten Featureklasse
         description_feature_class = arcpy.Describe(input_feature_class_path)
         spatial_ref = description_feature_class.spatialReference
         list_of_fields = arcpy.ListFields(input_feature_class_path) #returned eine Liste mit Field objekten
@@ -209,6 +227,7 @@ class Tool:
         spatial_ref_type = spatial_ref.type
         spatial_ref_code = spatial_ref.factoryCode #for example LV95
 
+        #Initiale Ausgabe von Informationen über die Feature Class, das räumliche Bezugssystem und die Felder
         #### Feature Class Information
         log_message("---- FEATURE CLASS INFORMATION ----")
         log_message("Feature Class Name: {}".format(feature_class_name))
@@ -239,6 +258,13 @@ class Tool:
                 #Key mit fieldnamen muss initialisiert werden um KeyError in nächste zeile zu vermeiden
                 field_attribute_check[field.name]['null_values'] = 0
                 field_attribute_check[field.name]['empty_strings'] = 0
+                field_attribute_check[field.name]['negativ_values'] = 0
+                field_attribute_check[field.name]['min_values'] = 0
+                field_attribute_check[field.name]['max_values'] = 0
+                field_attribute_check[field.name]['date_range_min'] = 0
+                field_attribute_check[field.name]['date_range_max'] = 0
+                field_attribute_check[field.name]['string_length'] = 0
+
 
                 if len(field_names_short)<3: #Kontrolliert dass nur 3 attribut namen in die Liste gehen.
                     field_names_short.append(field.name)
@@ -266,33 +292,45 @@ class Tool:
         with arcpy.da.SearchCursor(input_feature_class_path,field_names_long) as cursor: #Cursor object mit allen eigenen Fields (-OID,Geometry)
             for row in cursor:
                 for i in range(len(field_names_long)):
+                    if 'null_check' in selected_checkers_short: #Wenn der Check für Nullwerte ausgewählt wurde
+                                                if row[i] is None: #Null values finden und zähler im dicitonary erhöhen
+                                                    field_attribute_check[field_names_long[i]]['null_values'] += 1 
+                    if row[i] is not None: 
+                        if 'empty_strings' in selected_checkers_short: #Wenn der Check für leere Strings ausgewählt wurde
+                            if field_types[field_names_long[i]] == 'String' and row[i].strip(' ') == '': #Empty Strings finden und zähler im dicitonary erhöhen
+                                field_attribute_check[field_names_long[i]]['empty_strings'] += 1
+                        if 'negativ_values' in selected_checkers_short: #Wenn der Check für negative Werte ausgewählt wurde
+                            if field_types[field_names_long[i]] in ('Integer','SmallInteger','Single','Double') and row[i] < 0: #Negative Werte finden und zähler im dicitonary erhöhen
+                                field_attribute_check[field_names_long[i]]['negativ_values'] += 1
+                        if 'min_max_values' in selected_checkers_short: #Wenn der Check für min/max Werte ausgewählt wurde
+                            if field_types[field_names_long[i]] in ('Integer','SmallInteger','Single','Double'):
+                                if parameters[4].value is not None and row[i] < parameters[4].value: #Min Wert Check
+                                    field_attribute_check[field_names_long[i]]['min_values'] += 1
+                                if parameters[5].value is not None and row[i] > parameters[5].value: #Max Wert Check
+                                    field_attribute_check[field_names_long[i]]['max_values'] += 1
+                        if 'date_range' in selected_checkers_short: #Wenn der Check für min/max Date ausgewählt wurde
+                            if field_types[field_names_long[i]] == 'Date':
+                                if parameters[6].value is not None and row[i] < parameters[6].value: #Min Date Check
+                                    field_attribute_check[field_names_long[i]]['date_range_min'] += 1
+                                if parameters[7].value is not None and row[i] > parameters[7].value: #Max Date Check
+                                    field_attribute_check[field_names_long[i]]['date_range_max'] += 1
+                        if 'string_length' in selected_checkers_short: #Wenn der Check für String Length ausgewählt wurde
+                            if field_types[field_names_long[i]] == 'String':
+                                if parameters[8].value is not None and len(row[i]) > parameters[8].value: #Max String Length Check
+                                    field_attribute_check[field_names_long[i]]['string_length'] += 1
 
-                    if row[i] is None: #Null values finden und zähler im dicitonary erhöhen
-                        field_attribute_check[field_names_long[i]]['null_values'] += 1 
-
-                    elif field_types[field_names_long[i]] == "String": #Zählt alle leeren Strings in den Daten
-                        if row[i].strip() == "": #strip entfernt alle whitespace zeichen am anfang und ende des strings
-                            field_attribute_check[field_names_long[i]]['empty_strings'] += 1
-
-        for field_name, attributes in field_attribute_check.items(): #Durch das Nested Dictionary loopen und die Nachricht drucken
-            log_message("Field Name: {} | Null Values: {} | Empty Strings: {}".format(field_name, attributes['null_values'], attributes['empty_strings']))
-
-        check_mapping = {
-                    "Check for Null values": "null_check",
-                    "Check for empty strings": "empty_strings",
-                    "Check for negativ numeric values": "negativ_values",
-                    "Check numeric minimum/ maximum": "min_max_values",
-                    "Check a date range": "date_range",
-                    "Check string length": "string_length"
-                }
-        
-        selected_checkers = parameters[3].values #Liste der ausgewählten Checks
-        selected_checkers_short = []
-        #Use the dictionary to map the selected checks to their corresponding functions
-        for check in selected_checkers:
-            selected_checkers_short.append(check_mapping[check])
-        
-             
+        log_message("---- CHECK RESULTS ----")
+        for field_name, checks in field_attribute_check.items():
+            log_message("Field Name: {}".format(field_name))
+            for check_name, count in checks.items():
+                if check_name in selected_checkers_short: #Nur die ausgewählten Checks ausgeben
+                    log_message("Check: {} | Count: {}".format(check_name, count))
+                elif 'min_max_values' in selected_checkers_short and check_name in ('min_values','max_values'):
+                    log_message("Check: {} | Count: {}".format(check_name, count))
+                elif 'date_range' in selected_checkers_short and check_name in ('date_range_min','date_range_max'):
+                    log_message("Check: {} | Count: {}".format(check_name, count))
+            log_message("------------------------------")
+       
 
         #Definition des output/log files basierend auf Userinputordner/workspace
         output_workspace = parameters[1].valueAsText
