@@ -53,7 +53,7 @@ class Tool:
             displayName = 'Checks to Perform',
             name = 'checks_to_perform',
             datatype = "GPString",
-            parameterType = 'Required',
+            parameterType = 'Optional',
             direction = 'Input',
             multiValue = True
             )
@@ -75,7 +75,7 @@ class Tool:
         define_min_date = arcpy.Parameter( #User defined min Date value
             displayName = 'Define minimum date',
             name = 'define_min_date',
-            dataType = 'GPDate',
+            datatype = 'GPDate',
             parameterType = 'Optional',
             direction = 'Input'
         )   
@@ -83,7 +83,7 @@ class Tool:
         define_max_date = arcpy.Parameter( #User defined max Date value
             displayName = 'Define maximum date',
             name = 'define_max_date',
-            dataType = 'GPDate',
+            datatype = 'GPDate',
             parameterType = 'Optional',
             direction = 'Input'
         )  
@@ -113,8 +113,9 @@ class Tool:
         define_max_date.enabled = False
         define_string_length.enabled = False
 
-
-        
+        #Seems to be only available in arcgis 3.6
+        #define_min_date.controlCLSID = '{499BF343-569C-4B2B-864B-742C602C33FE}'
+        #define_max_date.controlCLSID = '{499BF343-569C-4B2B-864B-742C602C33FE}'
         params = [input_feature_class, output_workspace, geometry_type,checks_to_perform, define_min_value, define_max_value, define_min_date, define_max_date, define_string_length] #Sammelt alle Parameter
         return params
 
@@ -138,8 +139,30 @@ class Tool:
                 parameters[2].value = 'Polyline'
             elif shape_type == 'polygon':
                 parameters[2].value = 'Polygon'
-        elif parameters[0].altered:
-            parameters[2].value = None
+
+        if parameters[3].altered:
+            try:
+                selected_checks = parameters[3].values
+                if "Check numeric minimum/ maximum" in selected_checks:
+                    parameters[4].enabled = True
+                    parameters[5].enabled = True
+                else:
+                    parameters[4].enabled = False
+                    parameters[5].enabled = False
+
+                if "Check a date range" in selected_checks:
+                    parameters[6].enabled = True
+                    parameters[7].enabled = True
+                else:
+                    parameters[6].enabled = False
+                    parameters[7].enabled = False
+
+                if "Check string length" in selected_checks:
+                    parameters[8].enabled = True
+                else:
+                    parameters[8].enabled = False
+            except: 
+                pass
         return
 
     def updateMessages(self, parameters):
@@ -254,6 +277,22 @@ class Tool:
         for field_name, attributes in field_attribute_check.items(): #Durch das Nested Dictionary loopen und die Nachricht drucken
             log_message("Field Name: {} | Null Values: {} | Empty Strings: {}".format(field_name, attributes['null_values'], attributes['empty_strings']))
 
+        check_mapping = {
+                    "Check for Null values": "null_check",
+                    "Check for empty strings": "empty_strings",
+                    "Check for negativ numeric values": "negativ_values",
+                    "Check numeric minimum/ maximum": "min_max_values",
+                    "Check a date range": "date_range",
+                    "Check string length": "string_length"
+                }
+        
+        selected_checkers = parameters[3].values #Liste der ausgewählten Checks
+        selected_checkers_short = []
+        #Use the dictionary to map the selected checks to their corresponding functions
+        for check in selected_checkers:
+            selected_checkers_short.append(check_mapping[check])
+        
+             
 
         #Definition des output/log files basierend auf Userinputordner/workspace
         output_workspace = parameters[1].valueAsText
