@@ -184,7 +184,6 @@ class Tool:
                 parameters[0].setWarningMessage(
                     "The selected feature class doesn't contain any features"
                 )
-    
         return
 
     def execute(self, parameters, messages):
@@ -193,7 +192,6 @@ class Tool:
         def log_message(message): #Funktion die nachrichten in die liste added und auch in die Meldungen "postet"
             arcpy.AddMessage(message)
             report_messages.append(message)
-
 
         #Zuerst initialisierung der Variablen und Dictionaries die für die Checks benötigt werden
         check_mapping = {
@@ -264,7 +262,6 @@ class Tool:
                 field_attribute_check[field.name]['date_range_min'] = 0
                 field_attribute_check[field.name]['date_range_max'] = 0
                 field_attribute_check[field.name]['string_length'] = 0
-
 
                 if len(field_names_short)<3: #Kontrolliert dass nur 3 attribut namen in die Liste gehen.
                     field_names_short.append(field.name)
